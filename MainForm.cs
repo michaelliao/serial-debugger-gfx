@@ -34,7 +34,7 @@ namespace SerialDebugger
         // (FF) or a partial command (FE). The command is resent up to
         // MAX_ATTEMPTS times in total; anything else (01 = bad argument,
         // 03 = DDR stall) fails right away.
-        private const int MAX_ATTEMPTS = 3;
+        private const int MAX_ATTEMPTS = 20;
         private const uint GFX_FB_BYTES = GFX_WIDTH * GFX_HEIGHT * 4;     // 1228800 = 1200 KB
         private const uint DDR_BYTES = 0x1000_0000;                        // 256 MB
         private const int RESPONSE_TIMEOUT_MS = 1000;
@@ -825,6 +825,7 @@ namespace SerialDebugger
                     {
                         if (log) AppendLog($"--- retry {attempt + 1}/{MAX_ATTEMPTS} " +
                                            $"(reply {status:X2})");
+                        await Task.Delay(1);
                         continue;
                     }
                     ShowError($"Command failed with status {status:X2} after " +

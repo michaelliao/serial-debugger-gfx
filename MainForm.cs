@@ -26,6 +26,7 @@ namespace SerialDebugger
         private const byte OP_SET_LINE = 0x04;
         private const byte OP_SET_MODE = 0x05;
         private const byte OP_PLAY = 0x06;
+        private const byte OP_SET_CURSOR = 0x07;
         private const byte MODE_TEXT = 0x00;
         private const byte MODE_GRAPHICS = 0x01;
         private const byte RESP_OK = 0x00;
@@ -75,6 +76,14 @@ namespace SerialDebugger
         private int _lineStart;
         private bool _suspendLineStart;
 
+        // Text cursor of hdmi_display_audio_ddr (07 XX YY SS): frame buffer
+        // position, moved with the direction buttons, and the show status
+        // from comboCursor (Hide = 0, Show = 1, Show & Blink = 3). Both
+        // reset to (0, 0, hidden) like the device's registers.
+        private int _cursorX;
+        private int _cursorY;
+        private bool _suspendCursor;
+
         // Image thumbnails on the Graphics Mode tab; a click shows the image
         // in picturePreview, which is what btnSendImage uploads.
         private PictureBox[] pictureBoxes = Array.Empty<PictureBox>();
@@ -121,6 +130,10 @@ namespace SerialDebugger
             for (int line = 0; line < ROWS; line++)
                 comboLineStart.Items.Add(line.ToString());
             comboLineStart.SelectedIndex = 0;
+
+            // Text cursor: the combo's index maps to the SS byte (bit0 =
+            // show, bit1 = blink). Hide matches the device's reset state.
+            comboCursor.SelectedIndex = 0;
 
             // Frame buffer addresses (hex items from the designer), one list
             // per mode; pick-only. The first one is selected at startup.
@@ -177,6 +190,11 @@ namespace SerialDebugger
             btnSendAudio.Click += async (_, _) => await OnSendAudioAsync();
             btnPlayAudio.Click += async (_, _) => await OnPlayAudioClickAsync();
             comboLineStart.SelectedIndexChanged += async (_, _) => await OnLineStartChangedAsync();
+            comboCursor.SelectedIndexChanged += async (_, _) => await OnCursorStatusChangedAsync();
+            btnCursorLeft.Click  += async (_, _) => await OnCursorMoveAsync(-1, 0);
+            btnCursorRight.Click += async (_, _) => await OnCursorMoveAsync(1, 0);
+            btnCursorUp.Click    += async (_, _) => await OnCursorMoveAsync(0, -1);
+            btnCursorDown.Click   += async (_, _) => await OnCursorMoveAsync(0, 1);
             comboScreens.SelectedIndexChanged += (_, _) => LoadScreen(comboScreens.SelectedIndex);
             tabMode.SelectedIndexChanged += async (_, _) => await ApplyModeAsync();
             comboTextAddr.SelectedIndexChanged += async (_, _) => await ApplyModeAsync();
@@ -720,6 +738,44 @@ namespace SerialDebugger
             }
         }
 
+        // ---------- text cursor (hdmi_display_audio_ddr 07 XX YY SS) ----------
+
+        // comboCursor's index -> SS byte: Hide = 0, Show = 1 (bit0),
+        // Show & Blink = 3 (bit0 + bit1).
+        private byte CursorStatus => comboCursor.SelectedIndex switch
+        {
+            1 => 0x01,
+            2 => 0x03,
+            _ => 0x00,
+        };
+
+        private static byte[] CursorCommand(int x, int y, byte status) => new[]
+        {
+            OP_SET_CURSOR, (byte)x, (byte)y, status
+        };
+
+        // comboCursor: re-send the current position with the new status.
+        private async Task OnCursorStatusChangedAsync()
+        {
+            if (_suspendCursor) return;
+            await RunCommandsAsync(new List<byte[]> { CursorCommand(_cursorX, _cursorY, CursorStatus) });
+        }
+
+        // Direction buttons: move within 0 .. COLS-1 / 0 .. ROWS-1; at the
+        // edge the click is a no-op (no command, no wrap).
+        private async Task OnCursorMoveAsync(int dx, int dy)
+        {
+            int x = _cursorX + dx;
+            int y = _cursorY + dy;
+            if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return;
+
+            if (await RunCommandsAsync(new List<byte[]> { CursorCommand(x, y, CursorStatus) }))
+            {
+                _cursorX = x;
+                _cursorY = y;
+            }
+        }
+
         // Opens the port if needed, then sends the commands in order, each
         // waiting for its status; stops at the first failure. The send
         // controls are disabled meanwhile. Returns true if all succeeded.
@@ -763,6 +819,11 @@ namespace SerialDebugger
             btnPlayAudio.Enabled = enabled && _audioEnd != null;
             buttonOpenClose.Enabled = enabled;
             comboLineStart.Enabled = enabled;
+            comboCursor.Enabled = enabled;
+            btnCursorLeft.Enabled = enabled;
+            btnCursorRight.Enabled = enabled;
+            btnCursorUp.Enabled = enabled;
+            btnCursorDown.Enabled = enabled;
             comboTextAddr.Enabled = enabled;
             comboGraphicsAddr.Enabled = enabled;
         }

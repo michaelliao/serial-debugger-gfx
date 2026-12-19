@@ -48,6 +48,11 @@ namespace SerialDebugger
             comboLineStart = new ComboBox();
             tabMode = new TabControl();
             tabTextMode = new TabPage();
+            comboCursor = new ComboBox();
+            btnCursorRight = new Button();
+            btnCursorDown = new Button();
+            btnCursorUp = new Button();
+            btnCursorLeft = new Button();
             btnSendText = new Button();
             comboScreens = new ComboBox();
             comboTextAddr = new ComboBox();
@@ -263,7 +268,7 @@ namespace SerialDebugger
             // 
             comboLineStart.DropDownStyle = ComboBoxStyle.DropDownList;
             comboLineStart.FormattingEnabled = true;
-            comboLineStart.Location = new Point(134, 560);
+            comboLineStart.Location = new Point(108, 560);
             comboLineStart.Name = "comboLineStart";
             comboLineStart.Size = new Size(79, 25);
             comboLineStart.TabIndex = 4;
@@ -284,6 +289,11 @@ namespace SerialDebugger
             // 
             // tabTextMode
             // 
+            tabTextMode.Controls.Add(comboCursor);
+            tabTextMode.Controls.Add(btnCursorRight);
+            tabTextMode.Controls.Add(btnCursorDown);
+            tabTextMode.Controls.Add(btnCursorUp);
+            tabTextMode.Controls.Add(btnCursorLeft);
             tabTextMode.Controls.Add(btnSendText);
             tabTextMode.Controls.Add(comboScreens);
             tabTextMode.Controls.Add(comboTextAddr);
@@ -296,6 +306,52 @@ namespace SerialDebugger
             tabTextMode.TabIndex = 0;
             tabTextMode.Text = "Text Mode";
             tabTextMode.UseVisualStyleBackColor = true;
+            // 
+            // comboCursor
+            // 
+            comboCursor.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboCursor.FormattingEnabled = true;
+            comboCursor.Items.AddRange(new object[] { "Hide", "Show", "Show & Blink" });
+            comboCursor.Location = new Point(309, 560);
+            comboCursor.Name = "comboCursor";
+            comboCursor.Size = new Size(111, 25);
+            comboCursor.TabIndex = 13;
+            // 
+            // btnCursorRight
+            // 
+            btnCursorRight.Location = new Point(502, 560);
+            btnCursorRight.Name = "btnCursorRight";
+            btnCursorRight.Size = new Size(26, 26);
+            btnCursorRight.TabIndex = 12;
+            btnCursorRight.Text = "▶";
+            btnCursorRight.UseVisualStyleBackColor = true;
+            // 
+            // btnCursorDown
+            // 
+            btnCursorDown.Location = new Point(470, 575);
+            btnCursorDown.Name = "btnCursorDown";
+            btnCursorDown.Size = new Size(26, 26);
+            btnCursorDown.TabIndex = 11;
+            btnCursorDown.Text = "▼";
+            btnCursorDown.UseVisualStyleBackColor = true;
+            // 
+            // btnCursorUp
+            // 
+            btnCursorUp.Location = new Point(470, 543);
+            btnCursorUp.Name = "btnCursorUp";
+            btnCursorUp.Size = new Size(26, 26);
+            btnCursorUp.TabIndex = 10;
+            btnCursorUp.Text = "▲";
+            btnCursorUp.UseVisualStyleBackColor = true;
+            // 
+            // btnCursorLeft
+            // 
+            btnCursorLeft.Location = new Point(438, 560);
+            btnCursorLeft.Name = "btnCursorLeft";
+            btnCursorLeft.Size = new Size(26, 26);
+            btnCursorLeft.TabIndex = 9;
+            btnCursorLeft.Text = "◀";
+            btnCursorLeft.UseVisualStyleBackColor = true;
             // 
             // btnSendText
             // 
@@ -311,7 +367,7 @@ namespace SerialDebugger
             comboScreens.DropDownStyle = ComboBoxStyle.DropDownList;
             comboScreens.FormattingEnabled = true;
             comboScreens.Items.AddRange(new object[] { "Example 1", "Example 2", "Example 3", "Example 4" });
-            comboScreens.Location = new Point(232, 560);
+            comboScreens.Location = new Point(193, 560);
             comboScreens.Name = "comboScreens";
             comboScreens.Size = new Size(110, 25);
             comboScreens.TabIndex = 6;
@@ -321,7 +377,7 @@ namespace SerialDebugger
             comboTextAddr.DropDownStyle = ComboBoxStyle.DropDownList;
             comboTextAddr.FormattingEnabled = true;
             comboTextAddr.Items.AddRange(new object[] { "0x2000", "0x4000", "0x6000", "0x8000" });
-            comboTextAddr.Location = new Point(21, 560);
+            comboTextAddr.Location = new Point(6, 560);
             comboTextAddr.Name = "comboTextAddr";
             comboTextAddr.Size = new Size(96, 25);
             comboTextAddr.TabIndex = 5;
@@ -662,5 +718,10 @@ namespace SerialDebugger
         private Button btnSendText;
         private Button btnSendImage;
         private ProgressBar progressPlay;
+        private Button btnCursorRight;
+        private Button btnCursorDown;
+        private Button btnCursorUp;
+        private Button btnCursorLeft;
+        private ComboBox comboCursor;
     }
 }

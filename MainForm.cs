@@ -30,6 +30,11 @@ namespace SerialDebugger
         private const byte MODE_GRAPHICS = 0x01;
         private const byte RESP_OK = 0x00;
         private const int BLOCK_BYTES = 64;
+        // F* replies mean the frame was lost on the wire: CRC mismatch
+        // (FF) or a partial command (FE). The command is resent up to
+        // MAX_ATTEMPTS times in total; anything else (01 = bad argument,
+        // 03 = DDR stall) fails right away.
+        private const int MAX_ATTEMPTS = 3;
         private const uint GFX_FB_BYTES = GFX_WIDTH * GFX_HEIGHT * 4;     // 1228800 = 1200 KB
         private const uint DDR_BYTES = 0x1000_0000;                        // 256 MB
         private const int RESPONSE_TIMEOUT_MS = 1000;
@@ -762,53 +767,78 @@ namespace SerialDebugger
             comboGraphicsAddr.Enabled = enabled;
         }
 
-        // Sends one command and waits for its 1-byte status. Returns false
+        // Sends one command (with its 4 big-endian CRC check bytes appended
+        // by Crc32.Append) and waits for its 1-byte status. A reply with the
+        // high nibble F (FF = CRC mismatch, FE = partial command on the
+        // device) means the frame was lost in flight, so the command is
+        // resent, up to MAX_ATTEMPTS attempts in total. Returns false
         // (after logging / reporting) on any failure; log = false skips the
         // >>> / <<< lines unless the command fails.
         private async Task<bool> SendCommandAsync(byte[] cmd, bool log = true)
         {
-            Exception? writeError = await Task.Run(() =>
-            {
-                try { _port.Write(cmd, 0, cmd.Length); return (Exception?)null; }
-                catch (Exception ex) { return ex; }
-            });
+            byte[] frame = Crc32.Append(cmd);
 
-            if (writeError != null)
+            for (int attempt = 1; ; attempt++)
             {
-                AppendLog($"!!! write failed: {writeError.Message}");
-                ShowError($"Failed to send: {writeError.Message}");
-                ClosePort();
-                return false;
-            }
+                Exception? writeError = await Task.Run(() =>
+                {
+                    try { _port.Write(frame, 0, frame.Length); return (Exception?)null; }
+                    catch (Exception ex) { return ex; }
+                });
 
-            Interlocked.Add(ref _sentCount, cmd.Length);
-            if (log) AppendLog(">>> " + HexHelper.FormatHex(cmd));
+                if (writeError != null)
+                {
+                    AppendLog($"!!! write failed: {writeError.Message}");
+                    ShowError($"Failed to send: {writeError.Message}");
+                    ClosePort();
+                    return false;
+                }
 
-            using var cts = new CancellationTokenSource(RESPONSE_TIMEOUT_MS);
-            byte status;
-            try
-            {
-                status = await _rxBytes.Reader.ReadAsync(cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                if (!log) AppendLog(">>> " + HexHelper.FormatHex(cmd));
-                AppendLog("<<< (no response)");
-                ShowError($"No response within {RESPONSE_TIMEOUT_MS} ms.");
-                return false;
-            }
+                Interlocked.Add(ref _sentCount, frame.Length);
+                if (log) AppendLog(">>> " + HexHelper.FormatHex(frame));
 
-            if (log || status != RESP_OK)
-            {
-                if (!log) AppendLog(">>> " + HexHelper.FormatHex(cmd));
-                AppendLog("<<< " + status.ToString("X2"));
+                using var cts = new CancellationTokenSource(RESPONSE_TIMEOUT_MS);
+                byte status;
+                try
+                {
+                    status = await _rxBytes.Reader.ReadAsync(cts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (!log) AppendLog(">>> " + HexHelper.FormatHex(frame));
+                    AppendLog("<<< (no response)");
+                    ShowError($"No response within {RESPONSE_TIMEOUT_MS} ms.");
+                    return false;
+                }
+
+                if (log || status != RESP_OK)
+                {
+                    if (!log) AppendLog(">>> " + HexHelper.FormatHex(frame));
+                    AppendLog("<<< " + status.ToString("X2"));
+                }
+
+                // F* = the frame did not arrive intact: resend the same
+                // command (a fresh CRC would be identical anyway).
+                if ((status & 0xF0) == 0xF0)
+                {
+                    if (attempt < MAX_ATTEMPTS)
+                    {
+                        if (log) AppendLog($"--- retry {attempt + 1}/{MAX_ATTEMPTS} " +
+                                           $"(reply {status:X2})");
+                        continue;
+                    }
+                    ShowError($"Command failed with status {status:X2} after " +
+                              $"{MAX_ATTEMPTS} attempts.");
+                    return false;
+                }
+
+                if (status != RESP_OK)
+                {
+                    ShowError($"Command failed with status {status:X2}.");
+                    return false;
+                }
+                return true;
             }
-            if (status != RESP_OK)
-            {
-                ShowError($"Command failed with status {status:X2}.");
-                return false;
-            }
-            return true;
         }
 
         // Bytes that arrived outside a command (e.g. a late reply) would be

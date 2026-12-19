@@ -13,7 +13,8 @@ A lightweight Windows serial communication debugging tool. Supports sending comm
 - Open/close any available COM port with one click, and configurable baud rate, data bits, parity, stop bits, encoding, and newline;
 - Set text mode and send text to DDR through serial port;
 - Set graphics mode and send images to DDR via serial port;
-- Send audio to DDR via serial port and play audio via HDMI.
+- Send audio to DDR via serial port and play audio via HDMI;
+- CRC-protected commands: every command carries a 4-byte CRC-32 (MPEG-2) trailer, so bit errors on the wire are caught by the device. If the reply is `FF` (CRC mismatch) or `FE` (partial command), the same command is resent automatically, up to 3 attempts in total before the transfer is aborted.
 
 ## Requirements
 
@@ -64,7 +65,8 @@ Output goes to `publish`. Trimming is enabled for Release, so the bundle is arou
 - 一键打开或关闭任意可用的 COM 串口，可配置波特率、数据位、校验位、停止位、字符编码和换行符；
 - 设置字符模式，将文本通过串口发送至 DDR；
 - 设置图形模式，将图像通过串口发送至 DDR；
-- 将音频通过串口发送至 DDR 并通过 HDMI 播放音频。
+- 将音频通过串口发送至 DDR 并通过 HDMI 播放音频；
+- 命令带 CRC 校验：每条命令追加 4 字节 CRC-32（MPEG-2）校验码，设备端可检测线路上的位错误。若返回值为 `FF`（CRC 校验失败）或 `FE`（帧不完整），将自动重发同一命令，最多重试 3 次，仍失败则报错终止。
 
 ## 系统要求
 
